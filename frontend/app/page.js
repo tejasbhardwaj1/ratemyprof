@@ -122,9 +122,14 @@ export default function Home() {
         )}
       </div>
 
-      <h1 style={{ fontSize: "32px", marginBottom: "20px" }}>
+      <h1 style={{ fontSize: "32px", marginBottom: "12px" }}>
         Find Your Professors
       </h1>
+
+      <p style={{ opacity: 0.75, maxWidth: "640px", marginBottom: "20px", lineHeight: 1.5 }}>
+        Honest reviews of FLAME professors, written by FLAME students under their own name.
+        Sign in with your FLAME email to leave a review.
+      </p>
 
       <input
         type="text"
