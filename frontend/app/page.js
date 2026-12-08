@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 
+const MISSING_PROF_FORM_URL = "https://forms.gle/mhjViQfP7jTQVcu79";
+
 export default function Home() {
   const [profs, setProfs] = useState([]);
   const [search, setSearch] = useState("");
@@ -155,6 +157,38 @@ export default function Home() {
           <p style={{ gridColumn: "1 / -1", textAlign: "center" }}>
             Couldn&apos;t load professors. Please refresh in a minute.
           </p>
+        ) : filtered.length === 0 && search.trim() ? (
+          <div
+            style={{
+              gridColumn: "1 / -1",
+              textAlign: "center",
+              padding: "40px 20px",
+            }}
+          >
+            <h2 style={{ fontSize: "20px", marginBottom: "10px", wordBreak: "break-word" }}>
+              No professor found for &quot;{search.trim()}&quot;
+            </h2>
+            <p style={{ opacity: 0.75, marginBottom: "20px" }}>
+              Not on the list yet? Tell us who&apos;s missing and we&apos;ll add them.
+            </p>
+            <a
+              href={MISSING_PROF_FORM_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                display: "inline-block",
+                padding: "10px 20px",
+                borderRadius: "8px",
+                border: "1px solid #ddd",
+                background: "#111",
+                color: "white",
+                textDecoration: "none",
+                cursor: "pointer",
+              }}
+            >
+              Request this professor
+            </a>
+          </div>
         ) : filtered.length === 0 ? (
           <p style={{ gridColumn: "1 / -1", textAlign: "center" }}>No professors found</p>
         ) : (
@@ -178,6 +212,17 @@ export default function Home() {
           ))
         )}
       </div>
+
+      <footer style={{ marginTop: "40px", fontSize: "13px", opacity: 0.6, textAlign: "center" }}>
+        <a
+          href={MISSING_PROF_FORM_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{ color: "inherit", textDecoration: "underline" }}
+        >
+          Missing a professor? Let us know
+        </a>
+      </footer>
     </div>
   );
 }
