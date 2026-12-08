@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 
-const MISSING_PROF_FORM_URL = "https://forms.gle/mhjViQfP7jTQVcu79";
+const MISSING_PROF_FORM_URL = "https://forms.gle/jJg5mZzj3BJvPWTNA";
 
 export default function Home() {
   const [profs, setProfs] = useState([]);
@@ -227,6 +227,14 @@ export default function Home() {
         >
           Missing a professor? Let us know
         </a>
+        {" · "}
+        <Link href="/privacy" style={{ color: "inherit", textDecoration: "underline" }}>
+          Privacy
+        </Link>
+        {" · "}
+        <Link href="/terms" style={{ color: "inherit", textDecoration: "underline" }}>
+          Terms
+        </Link>
       </footer>
     </div>
   );
