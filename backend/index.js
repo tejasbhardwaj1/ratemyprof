@@ -181,13 +181,22 @@ app.post("/reviews", requireFlameAuth, async (req, res) => {
     return res.status(400).json({ error: "Missing required fields" });
   }
 
+  if (!isValidRating(rating)) {
+    return res.status(400).json({ error: "Rating must be between 1 and 10." });
+  }
+
+  const trimmedComment = typeof comment === "string" ? comment.trim() : "";
+  if (!trimmedComment) {
+    return res.status(400).json({ error: "Comment cannot be empty." });
+  }
+
   const { data, error } = await supabase
     .from("simple_reviews")
     .insert([
       {
         professor_id,
         rating,
-        comment,
+        comment: trimmedComment,
         user_id: req.verifiedUser.id,
         user_email: req.verifiedUser.email,
         reviewer_name: req.verifiedUser.reviewerName,
