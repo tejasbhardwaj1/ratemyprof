@@ -130,6 +130,46 @@ async function requireFlameAuth(req, res, next) {
   next();
 }
 
+/* OPTIONAL AUTH: returns the verified user id, or null. Never fails the request. */
+async function getOptionalUserId(req) {
+  try {
+    const authHeader = req.headers.authorization || "";
+    const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : null;
+    if (!token) return null;
+
+    const { data, error } = await supabase.auth.getUser(token);
+    if (error || !data?.user) return null;
+    return data.user.id;
+  } catch {
+    return null;
+  }
+}
+
+function isValidRating(rating) {
+  return typeof rating === "number" && Number.isFinite(rating) && rating >= 1 && rating <= 10;
+}
+
+/* Looks up a review's owner. Returns { status, error } on failure, or {} if the caller owns it. */
+async function checkReviewOwnership(reviewId, userId, action) {
+  const { data, error } = await supabase
+    .from("simple_reviews")
+    .select("user_id")
+    .eq("id", reviewId)
+    .maybeSingle();
+
+  if (error) {
+    // Malformed id (e.g. not a number) -> treat as not found
+    if (error.code === "22P02") return { status: 404, error: "Review not found." };
+    console.error("ERROR:", error);
+    return { status: 500, error: "Something went wrong." };
+  }
+  if (!data) return { status: 404, error: "Review not found." };
+  if (data.user_id !== userId) {
+    return { status: 403, error: `You can only ${action} your own review.` };
+  }
+  return {};
+}
+
 /* ADD A REVIEW */
 app.post("/reviews", requireFlameAuth, async (req, res) => {
   console.log("HIT POST /reviews");
@@ -171,9 +211,11 @@ app.get("/reviews/:professor_id", async (req, res) => {
 
   console.log("HIT GET /reviews/:professor_id", professor_id);
 
+  const currentUserId = await getOptionalUserId(req);
+
   const { data, error } = await supabase
     .from("simple_reviews")
-    .select("id, professor_id, rating, comment, created_at, reviewer_name")
+    .select("id, professor_id, rating, comment, created_at, reviewer_name, user_id")
     .eq("professor_id", professor_id)
     .order("created_at", { ascending: false });
 
@@ -182,7 +224,79 @@ app.get("/reviews/:professor_id", async (req, res) => {
     return res.status(500).json({ error });
   }
 
-  res.json(data);
+  // Strip user_id before sending; expose only whether the review belongs to the caller.
+  const result = data.map(({ user_id, ...rest }) => ({
+    ...rest,
+    is_mine: !!currentUserId && user_id === currentUserId,
+  }));
+
+  res.json(result);
+});
+
+/* EDIT MY REVIEW (rating + comment only) */
+app.patch("/reviews/:id", requireFlameAuth, async (req, res) => {
+  const { id } = req.params;
+  console.log("HIT PATCH /reviews/:id", id);
+
+  const { rating, comment } = req.body || {};
+  const trimmedComment = typeof comment === "string" ? comment.trim() : "";
+
+  if (!isValidRating(rating)) {
+    return res.status(400).json({ error: "Rating must be between 1 and 10." });
+  }
+  if (!trimmedComment) {
+    return res.status(400).json({ error: "Comment cannot be empty." });
+  }
+
+  const ownership = await checkReviewOwnership(id, req.verifiedUser.id, "edit");
+  if (ownership.status) {
+    return res.status(ownership.status).json({ error: ownership.error });
+  }
+
+  const { data, error } = await supabase
+    .from("simple_reviews")
+    .update({ rating, comment: trimmedComment })
+    .eq("id", id)
+    .eq("user_id", req.verifiedUser.id)
+    .select("id");
+
+  if (error) {
+    console.error("ERROR:", error);
+    return res.status(500).json({ error: "Could not update review." });
+  }
+  if (!data || data.length === 0) {
+    return res.status(404).json({ error: "Review not found." });
+  }
+
+  res.json({ message: "Review updated" });
+});
+
+/* DELETE MY REVIEW */
+app.delete("/reviews/:id", requireFlameAuth, async (req, res) => {
+  const { id } = req.params;
+  console.log("HIT DELETE /reviews/:id", id);
+
+  const ownership = await checkReviewOwnership(id, req.verifiedUser.id, "delete");
+  if (ownership.status) {
+    return res.status(ownership.status).json({ error: ownership.error });
+  }
+
+  const { data, error } = await supabase
+    .from("simple_reviews")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", req.verifiedUser.id)
+    .select("id");
+
+  if (error) {
+    console.error("ERROR:", error);
+    return res.status(500).json({ error: "Could not delete review." });
+  }
+  if (!data || data.length === 0) {
+    return res.status(404).json({ error: "Review not found." });
+  }
+
+  res.json({ message: "Review deleted" });
 });
 
 
